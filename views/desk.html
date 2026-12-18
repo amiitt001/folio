@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio · Indian technology law</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f1;color:#1c342e;font:15px/1.6 system-ui,sans-serif}
+header{background:#123c34;color:white;padding:15px 5%;display:flex;gap:32px;align-items:center;flex-wrap:wrap}
+.brand{font:34px Georgia;letter-spacing:-1px;color:white}header a{color:#c1d9cf}header .active{color:white;border-bottom:2px solid #e5c37e}
+a{color:#106454;text-decoration:none}a:hover{text-decoration:underline}
+main{max-width:1340px;margin:36px auto;padding:0 5%}
+.grid{display:grid;grid-template-columns:244px minmax(0,1fr);gap:44px}
+h1,h2,h3{font:normal 40px/1.2 Georgia;margin:10px 0 22px}h2{font-size:26px}h3{font-size:21px;margin:12px 0}
+small,.sub{color:#64766d;font-size:13px}.label{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:1.6px;color:#65746b}
+article,.box{background:white;border:1px solid #dbdfd6;border-radius:10px;padding:24px;margin:0 0 18px;overflow-wrap:anywhere}
+button,input,select,textarea{border:1px solid #cdd6ce;border-radius:6px;padding:10px 14px;font:inherit;color:inherit;background:white;max-width:100%}
+button{cursor:pointer;background:#126553;color:white;border:0;font-weight:600;font-size:14px}
+button:hover{background:#184d42}textarea{width:100%;resize:vertical;border:none;font:21px Georgia;min-height:84px;padding:6px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{justify-content:space-between}
+aside a{display:block;padding:10px 12px;border-radius:6px;margin:4px 0;overflow-wrap:anywhere}.chosen{background:#e1ece4;font-weight:600}
+aside input{width:100%;margin-bottom:8px}hr{border:0;border-top:1px solid #d8ded6;margin:24px 0}
+blockquote,.law{font:18px/1.75 Georgia;border-left:3px solid #b59455;padding:4px 18px;margin:16px 0}
+summary{cursor:pointer;color:#116051}details{margin-top:16px}.warning{background:#fff1d5;color:#74480c;padding:12px 16px;border-radius:6px;margin-bottom:18px}
+@media(max-width:760px){.grid{grid-template-columns:1fr;gap:18px}header{gap:14px}main{margin:16px auto}article{padding:15px}h1{font-size:32px}}
+</style></head><body>
+<header><a class="brand" href="/">Folio</a>
+{% for key,label in [('research','Research'),('library','Library')] %}
+<a class="{{'active' if view==key}}" href="/?m={{m}}&view={{key}}">{{label}}</a>{% endfor %}
+</header>
+<main>
+{% macro link(h) %}<a href="/?m={{m}}&view=library&s={{h.sid}}">{{h.doc}} · {{'Rule' if h.doc in ['DPR','ITR'] else '§'}} {{h.num}} — {{h.title}}</a>{% endmacro %}
+{% macro hidden() %}<input type="hidden" name="m" value="{{m}}">{% endmacro %}
+{% if view=='research' %}
+<div class="grid"><aside><div class="label">Research threads</div>
+{% for x in matters %}<a class="{{'chosen' if m==x.id}}" href="/?m={{x.id}}">{{x.name}}</a>{% endfor %}
+<form action="/matter" method="post"><input name="name" maxlength="90" required placeholder="New thread name"><button>Create thread</button></form>
+</aside>
+<section><div class="label">Research file / {{'%03d'|format(m)}}</div>
+<h1>{{matter.name}}</h1>
+<form action="/ask" method="post" class="box">{{hidden()}}
+<textarea name="q" placeholder="What are the conditions for consent?" minlength="3" maxlength="400" required></textarea>
+<div class="row spread"><select name="scope" aria-label="Search source" style="max-width:65%"><option value="">All documents</option>{% for d in docs %}<option value="{{d.doc}}">{{d.doc}} · {{d.name}}</option>{% endfor %}</select><button>Research →</button></div></form>
+<p class="warning">Source snapshots only. The IT Act copy is historical and needs verification against subsequent amendments.</p>
+{% for n,a in notes %}<article><small>{{n.created}} UTC · {{n.ms}} ms</small><h2>{{n.q}}</h2>
+{% if a.quote %}{{link(a.hits[0])}}<blockquote>{{a.quote}}</blockquote>{% else %}<b>{{a.status}}</b>{% endif %}
+<details><summary>Other matches</summary>
+{% for h in a.hits %}{% if not a.quote or not loop.first %}<p>{{link(h)}}</p>{% endif %}{% endfor %}</details></article>
+{% else %}<article><h2>Start a research thread</h2>Ask a question to search the indexed provisions. Each answer links to the original provision.</article>{% endfor %}</section></div>
+{% else %}
+<div class="grid"><aside><div class="label">Documents</div>{% for d in docs %}<a class="{{'chosen' if doc==d.doc}}" href="/?view=library&m={{m}}&doc={{d.doc}}">{{d.name}}</a>{% endfor %}</aside>
+<section>{% if section %}<a href="/?view=library&m={{m}}&doc={{doc}}">← All provisions</a><h1>{{doc}} · {{section.num}}</h1>
+<article><h2>{{section.title}}</h2><div class="row spread"><a href="/source/{{doc}}#page={{section.page}}" target="_blank">Original · page {{section.page}} ↗</a>
+{% if section.url %}<a href="{{section.url}}">Publisher ↗</a>{% endif %}</div>
+<div class="law">{{section.body}}</div></article>
+{% else %}<h1>Document library</h1>
+<form class="row">{{hidden()}}<input type="hidden" name="view" value="library"><input type="hidden" name="doc" value="{{doc}}"><input name="q" placeholder="Find words in provisions" value="{{q}}"><button>Search</button></form>
+<p>{{library|length}} provisions</p>
+{% for group in library|groupby('doc') %}<details open class="box"><summary>{{group.grouper}} · {{group.list|length}}</summary>
+{% for r in group.list %}<p><a href="/?m={{m}}&view=library&s={{r.id}}">{{r.num}} · {{r.title}}</a></p>{% endfor %}</details>{% endfor %}{% endif %}</section></div>
+{% endif %}
+</main></body></html>
