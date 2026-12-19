@@ -1,104 +1,88 @@
 # Folio
 
-A local research desk for Indian information technology and data protection legislation, indexing **214 numbered provisions** across four bundled government PDFs:
+Folio is a local research app for Indian information technology and data protection law. Ask a question in plain English, compare matching provisions, and follow a citation to the page where the provision begins in the original PDF.
 
-| Key | Document | Provisions | Notes |
-| --- | --- | ---: | --- |
-| `IT` | Information Technology Act, 2000 | 125 | Historical copy; verify against subsequent amendments |
-| `DPDP` | Digital Personal Data Protection Act, 2023 | 43 | Uses coordinate crop + mapped margin headings (`MARGINS`) |
-| `DPR` | Digital Personal Data Protection Rules, 2025 | 23 | Skips front TOC before `1. Short title and commencement` |
-| `ITR` | Intermediary Guidelines and Digital Media Ethics Code Rules, 2021 (Feb 2026) | 23 | — |
+Folio indexes **214 numbered provisions across four government PDFs**. Search runs on your CPU without an API key. An optional language model selects an excerpt from the retrieved text so you can read the source’s own wording.
 
----
+## Research workflow
 
-## Architecture
+1. **Ask a question.** In **Research**, choose the Digital Personal Data Protection Act, 2023 and ask *How can a Data Principal withdraw consent?*
+2. **Compare matches.** In the bundled index, this question ranks **DPDP § 6 — Consent** first. Open the citation to read the full provision and check the PDF for context.
+3. **Follow up.** Keep related questions in a named research thread. Use **Library** to search for a specific phrase or browse provisions by document.
 
-### End-to-End Flow
+## Tech stack
 
-```text
-  corpus/*.pdf + sources
-           │
-           ▼  parse.py (pdftotext -layout)
-  214 sections (num, title, page, body)
-           │
-           ▼  engine.index() + MiniLM ONNX (700-char chunks)
-  SQLite (data/desk.db): docs, sections, chunks, matters, notes
-           │
-           ▼  POST /ask -> engine.retrieve() (cosine similarity, top 4 sections)
-  Top section's chunks (up to 3 x 800 chars)
-           │
-           ▼  engine.select() -> Qwen2.5-0.5B GGUF (LlamaGrammar digit choice)
-  Saved answer in notes + clickable citation (?view=library&s=...) + PDF page link
-```
+| Layer | Technology | Role |
+| --- | --- | --- |
+| Web server | Python 3.12, FastAPI, Uvicorn | Serve the app, handle questions and deliver PDFs |
+| Interface | Jinja2, HTML, CSS | Render research threads, search results and the document reader |
+| PDF extraction | Poppler (`pdftotext`), Python regular expressions | Extract numbered provisions and track their starting pages |
+| Semantic search | all-MiniLM-L6-v2, ONNX Runtime, Hugging Face Tokenizers, NumPy | Embed questions and passages locally and rank them by cosine similarity |
+| Excerpt selection | Qwen2.5-0.5B-Instruct, llama-cpp-python | Choose a passage from the highest-ranked provision on CPU |
+| Storage | SQLite in WAL mode | Store provisions, embeddings, threads and saved results |
 
-### Components
+Python dependencies are pinned in [requirements.txt](requirements.txt).
 
-1. **PDF Parser ([parse.py](parse.py))**
-   - Runs `pdftotext -layout` via `subprocess` to extract page-numbered text (`\f` page delimiters) from the four PDFs listed in [sources](sources).
-   - Handles layout quirks across sources:
-     - `DPDP`: crops the main text column (`-x 115 -y 84 -W 369 -H 735`) and assigns editorial titles from `MARGINS`.
-     - `IT` & `DPR`: skips front table-of-contents lines before section `1`.
-     - Filters out page numbers, `CHAPTER` / `PART` / `THE GAZETTE OF INDIA` headers, and amendment footnotes (`Ins. by`, `Subs. by`, `Omitted by`, `For the words`), and stops before schedules/appendices.
-   - Run standalone (`python parse.py`) to verify the `214` extracted provisions.
+## Quick start
 
-2. **SQLite Storage ([db.py](db.py))**
-   - Stores data in `DATA/desk.db` (defaults to `data/desk.db`, WAL journal mode enabled in `setup()`):
-     - `docs(doc, name, path, url)` — registered source PDFs
-     - `sections(id, doc, num, title, page, body)` — parsed provisions (`unique(doc, num)`)
-     - `chunks(id, sid, passage, vector)` — 700-character passages and `float32` MiniLM embeddings
-     - `matters(id, name)` — research threads (initialized with `1: General research`)
-     - `notes(id, matter, q, result, ms, created)` — saved questions, JSON answer payloads, and query latency
+Install Python 3.12 with virtual environment support and Poppler. On Ubuntu or Debian, install `poppler-utils`. On macOS, run `brew install poppler`. Building `llama-cpp-python` from source may also require a C/C++ compiler and CMake.
 
-3. **Embeddings & Local CPU Inference ([engine.py](engine.py), [settings.toml](settings.toml))**
-   - **Embeddings (`encode`):** Runs quantized `all-MiniLM-L6-v2` ONNX (`model/model_quantized.onnx` + `model/tokenizer.json`, `max_length=256`, `CPUExecutionProvider`) with attention-mask mean pooling and L2 normalization.
-   - **Chunking & Indexing (`chunks`, `index`):** Splits section bodies into 700-character slices and embeds `"{heading} {passage}"`.
-   - **Retrieval (`retrieve`):** Computes dot-product cosine similarity against stored chunk vectors (optionally filtered by `scope`), returning the top 4 distinct sections.
-   - **Excerpt Selection (`select`, `answer`):** Splits the top-ranked section (`body`) into up to three 800-character candidate passages and uses local quantized `Qwen2.5-0.5B-Instruct` (`model/qwen.gguf` via `llama-cpp-python`, `n_ctx=2048`, `n_threads=4`, constrained by `LlamaGrammar`) to pick option `1`, `2`, or `3` on CPU with no external API key. Setting `endpoint` in [settings.toml](settings.toml) with `MODEL_KEY` opts into a compatible remote chat-completions server instead.
-
-4. **Web Backend & UI ([app.py](app.py), [views/desk.html](views/desk.html))**
-   - FastAPI app initializing `setup()` in `lifespan`:
-     - `GET /` — renders the `research` view (thread list, question form with document scope, Q&A cards with clickable citations and other matches) or `library` view (document filter, substring search, full provision reader, `/source/{doc}#page=...` PDF link).
-     - `GET /source/{doc}` — streams the original PDF via `FileResponse`.
-     - `POST /matter` — creates or switches a research thread.
-     - `POST /ask` — runs `answer()`, records elapsed milliseconds, persists the JSON result to `notes`, and redirects (`303`) back to the thread.
-
----
-
-## Repository Layout
-
-```text
-.
-├── app.py                  # FastAPI routes and Jinja2 rendering
-├── db.py                   # SQLite schema and initial corpus setup
-├── engine.py               # MiniLM embeddings, vector retrieval, Qwen2.5 selection
-├── parse.py                # PDF provision parser (214 provisions)
-├── settings.toml           # Local/remote LLM inference configuration
-├── sources                 # Source document IDs and publisher URLs
-├── requirements.txt        # Python dependencies
-├── corpus/                 # Bundled IT, DPDP, DPR, ITR PDFs
-├── model/                  # MiniLM ONNX + tokenizer (qwen.gguf placed here, gitignored)
-└── views/desk.html         # Research and Library UI template
-```
-
----
-
-## Running Locally
-
-Requires Python 3.12, `poppler-utils` (`pdftotext`), and `Qwen2.5-0.5B-Instruct` (`qwen.gguf`, `q4_k_m`) placed at `model/qwen.gguf` (excluded from git via `.gitignore` due to its ~469 MB size).
+From the repository root on Linux or macOS, run the following commands.
 
 ```sh
 python3.12 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python parse.py
-.venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8765
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python parse.py
+python -m uvicorn app:app --host 127.0.0.1 --port 8765
 ```
 
-Open `http://127.0.0.1:8765`. First startup indexes all four PDFs into `data/desk.db`.
+The parser should report `Total provisions: 214`. On first startup, Folio builds the search index in `data/desk.db`. Once startup completes, open [Folio](http://127.0.0.1:8765).
 
----
+### Enable local excerpts
 
-## Current Scope & Limitations
+The PDFs, MiniLM model and tokenizer are included in the repository. The Qwen weights are a separate download.
 
-- **Source snapshot:** `IT.pdf` is a historical Puducherry government copy and requires manual verification against subsequent amendments.
-- **Retrieval & grounding:** Uses single-stage dense vector retrieval (`retrieve`) without BM25/FTS5 lexical fusion, passage-level citation verification, or an unsupported-question refusal gate.
-- **License:** Bundled model artifacts are under `Apache-2.0` (see [Apache-2.0.txt](Apache-2.0.txt)).
+1. Download the **Q4_K_M** file from [Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/main).
+2. Rename the file to `qwen.gguf` and place it at `model/qwen.gguf`.
+3. Leave `endpoint` empty in [settings.toml](settings.toml) and submit a new question.
+
+Folio loads Qwen on demand. If the model is missing or fails to load, the research view displays **Model unavailable** and still lists matching provisions.
+
+### Configure a remote model
+
+To use a remote selector, set `endpoint` in [settings.toml](settings.toml) to a full OpenAI-compatible chat completions URL. Set `model` to the provider’s model ID and supply the API key through the `MODEL_KEY` environment variable. Restart the server after changing these settings.
+
+**Privacy:** Remote selection sends the question and candidate excerpts to the configured provider. Embedding, retrieval and thread storage stay local.
+
+## Document coverage
+
+| ID | Bundled document | Provisions |
+| --- | --- | ---: |
+| IT | [Information Technology Act, 2000](corpus/IT.pdf) · historical copy | 125 |
+| DPDP | [Digital Personal Data Protection Act, 2023](corpus/DPDP.pdf) | 43 |
+| DPR | [Digital Personal Data Protection Rules, 2025](corpus/DPR.pdf) | 23 |
+| ITR | [Intermediary Guidelines and Digital Media Ethics Code Rules, 2021](corpus/ITR.pdf) · February 2026 copy | 23 |
+
+The [source manifest](sources) lists the government URLs for these snapshots. Folio does not track amendments automatically. Check the original PDF and current official text before relying on a result, especially for the historical IT Act copy.
+
+## How search works
+
+- **Indexing.** [parse.py](parse.py) extracts provision numbers, headings, text and page references. [engine.py](engine.py) splits each provision into 700-character passages and embeds each passage with its heading.
+- **Ranking.** Folio compares the question embedding with stored passage vectors, optionally restricting the search to one document. It returns up to four distinct provisions.
+- **Selection.** The model sees previews of the first three 800-character excerpts from the top provision and chooses one by number. This can miss relevant text later in a long provision. Folio has no minimum relevance threshold, so even an unrelated question can return matches.
+- **History.** [app.py](app.py) saves each question and result in SQLite and renders the thread through [views/desk.html](views/desk.html).
+
+### Rebuilding the index
+
+[db.py](db.py) skips document IDs already present in the database. After changing a PDF, parser or embedding model, start Folio with a fresh data directory to rebuild the index while preserving your existing research history.
+
+```sh
+DATA=data-rebuilt python -m uvicorn app:app --host 127.0.0.1 --port 8765
+```
+
+The new database starts with empty research history. Restart without the `DATA` override to return to the default database.
+
+## Model license
+
+The bundled MiniLM artifacts are distributed under the [Apache License 2.0](Apache-2.0.txt).
