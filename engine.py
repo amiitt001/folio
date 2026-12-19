@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import threading
 import tomllib
 import urllib.request
@@ -125,10 +126,23 @@ def select(q, options):
             return int(json.load(res)["choices"][0]["message"]["content"].strip())
     with lock:
         if llm is None:
+            model_path = Path("model/qwen.gguf")
+            if not model_path.exists():
+                from huggingface_hub import hf_hub_download
+
+                model_path.parent.mkdir(parents=True, exist_ok=True)
+                cached = hf_hub_download(
+                    "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+                    "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+                )
+                tmp_path = model_path.with_suffix(".gguf.tmp")
+                shutil.copy2(cached, tmp_path)
+                tmp_path.replace(model_path)
+
             from llama_cpp import Llama
 
             llm = Llama(
-                model_path="model/qwen.gguf", n_ctx=2048, n_threads=4, verbose=False
+                model_path=str(model_path), n_ctx=2048, n_threads=4, verbose=False
             )
         from llama_cpp import LlamaGrammar
 

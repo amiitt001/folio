@@ -51,13 +51,15 @@ The parser should report `Total provisions: 214`. On first startup, Folio builds
 
 ### Enable local excerpts
 
-The PDFs, MiniLM model and tokenizer are included in the repository. The Qwen weights are a separate download.
+The PDFs, MiniLM model and tokenizer are included in the repository. On the first local excerpt selection, Folio automatically downloads `qwen2.5-0.5b-instruct-q4_k_m.gguf` from [Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/main) via `huggingface-hub` and saves it to `model/qwen.gguf`.
+
+For offline environments, you can place the file manually:
 
 1. Download the **Q4_K_M** file from [Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/main).
 2. Rename the file to `qwen.gguf` and place it at `model/qwen.gguf`.
 3. Leave `endpoint` empty in [settings.toml](settings.toml) and submit a new question.
 
-Folio loads Qwen on demand. If the model is missing or fails to load, the research view displays **Model unavailable** and still lists matching provisions.
+Folio loads Qwen on demand. If the download fails or the model cannot be loaded, the research view displays **Model unavailable** and still lists matching provisions.
 
 ### Configure a remote model
 
