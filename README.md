@@ -1,5 +1,14 @@
 <p align="center"><img src="assets/folio.svg" width="104" height="104" alt="Folio logo"></p>
 <h1 align="center">Folio</h1>
+<p align="center">
+  <img src="assets/tech/python.svg" width="32" height="32" alt="Python" title="Python"> &nbsp;
+  <img src="assets/tech/fastapi.svg" width="32" height="32" alt="FastAPI" title="FastAPI"> &nbsp;
+  <img src="assets/tech/sqlite.svg" width="32" height="32" alt="SQLite" title="SQLite"> &nbsp;
+  <img src="assets/tech/numpy.svg" width="32" height="32" alt="NumPy" title="NumPy"> &nbsp;
+  <img src="assets/tech/huggingface.svg" width="32" height="32" alt="Hugging Face" title="Hugging Face"> &nbsp;
+  <img src="assets/tech/html5.svg" width="32" height="32" alt="HTML5" title="HTML5"> &nbsp;
+  <img src="assets/tech/css3.svg" width="32" height="32" alt="CSS3" title="CSS3">
+</p>
 
 Folio is a local research app for Indian information technology and data protection law. Ask a question in plain English, compare matching provisions, and follow a citation to the page where the provision begins in the original PDF.
 
