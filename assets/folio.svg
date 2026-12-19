@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Folio</title>
+  <rect width="128" height="128" rx="28" fill="#123c34"/>
+  <path fill="#f7f6f1" d="M32 35C55 14 79 32 102 19L96 39C81 48 65 38 51 45V96L32 108Z"/>
+  <path fill="#e5c37e" d="M51 57C64 48 78 57 91 50L85 69C74 75 63 68 51 77Z"/>
+  <path fill="#b59455" d="M51 77L64 72L51 86Z"/>
+</svg>
