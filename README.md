@@ -1,4 +1,5 @@
-# Folio
+<p align="center"><img src="assets/folio.svg" width="104" height="104" alt="Folio logo"></p>
+<h1 align="center">Folio</h1>
 
 Folio is a local research app for Indian information technology and data protection law. Ask a question in plain English, compare matching provisions, and follow a citation to the page where the provision begins in the original PDF.
 
