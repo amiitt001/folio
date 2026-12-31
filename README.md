@@ -98,3 +98,20 @@ The new database starts with empty research history. Restart without the `DATA` 
 ## Model license
 
 The bundled MiniLM artifacts are distributed under the [Apache License 2.0](Apache-2.0.txt).
+
+## For contributors
+
+Folio is a Social Winter of Code Season 7 project, and first-time
+contributors are welcome.
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, how to run the app,
+  and the pull request process.
+- Pick an open issue, **comment to claim it, and wait for assignment**
+  before starting work.
+- Good first contributions: parser/retrieval tests, documentation,
+  search-quality reports with reproducible questions, and small UI fixes
+  in `views/desk.html`.
+- Please keep Folio local-first: no required API keys, light dependencies,
+  and citations that stay faithful to the source PDFs.
+
+Questions are welcome on the issue you are working on.
