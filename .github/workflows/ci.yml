@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Poppler (pdftotext)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+
+      # Install only what the smoke checks need. The full requirements.txt
+      # includes llama-cpp-python and huggingface-hub, which are only used
+      # for optional Qwen excerpt selection; building them in CI is slow and
+      # unnecessary for verifying parsing, indexing imports, and retrieval.
+      # Versions match requirements.txt.
+      - name: Install smoke-test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            fastapi==0.141.1 \
+            uvicorn==0.52.1 \
+            python-multipart==0.0.32 \
+            itsdangerous==2.2.0 \
+            Jinja2==3.1.6 \
+            numpy==2.3.5 \
+            onnxruntime==1.32.0 \
+            tokenizers==0.23.3 \
+            pytest
+
+      - name: Parser provision counts
+        run: |
+          python parse.py | tee parse-output.txt
+          grep -q "Total provisions: 214" parse-output.txt
+
+      - name: Import check (no server, no model download)
+        run: python -c "import app, db, engine, parse; print('imports ok')"
+
+      - name: Run tests if present
+        run: |
+          if [ -d tests ]; then
+            python -m pytest tests/ -q
+          else
+            echo "No tests/ directory yet - skipping."
+          fi
