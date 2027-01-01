@@ -11,7 +11,22 @@ import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
 
+
+class OfflineModeError(RuntimeError):
+    """Raised when strict offline mode blocks or cannot complete selection."""
+
+
+def _is_offline(cfg):
+    offline = cfg.get("offline", False)
+    if not isinstance(offline, bool):
+        raise ValueError(
+            f"Invalid 'offline' setting in settings.toml: expected a boolean, got {type(offline).__name__}."
+        )
+    return offline
+
+
 config = tomllib.loads(Path("settings.toml").read_text())
+_is_offline(config)
 tok = Tokenizer.from_file("model/tokenizer.json")
 tok.enable_padding()
 tok.enable_truncation(max_length=256)
@@ -101,13 +116,14 @@ def retrieve(db, q, scope=""):
 def select(q, options):
     """Select an excerpt from retrieved candidates using local Qwen2.5."""
     global llm
+    offline = _is_offline(config)
     prompt = (
         "Select the most relevant excerpt for the query. Output only the option digit (starting at 1).\n"
         + q
         + "\n"
     )
     prompt += "\n".join(f"{i}. {s}" for i, s in enumerate(options, 1))
-    if config["endpoint"]:
+    if not offline and config["endpoint"]:
         data = dict(
             model=config["model"],
             temperature=0,
@@ -128,6 +144,10 @@ def select(q, options):
         if llm is None:
             model_path = Path("model/qwen.gguf")
             if not model_path.exists():
+                if offline:
+                    raise OfflineModeError(
+                        "Offline mode is enabled. No local selector is installed at model/qwen.gguf. Review the matches below."
+                    )
                 from huggingface_hub import hf_hub_download
 
                 model_path.parent.mkdir(parents=True, exist_ok=True)
@@ -139,24 +159,38 @@ def select(q, options):
                 shutil.copy2(cached, tmp_path)
                 tmp_path.replace(model_path)
 
-            from llama_cpp import Llama
+            try:
+                from llama_cpp import Llama
 
-            llm = Llama(
-                model_path=str(model_path), n_ctx=2048, n_threads=4, verbose=False
+                llm = Llama(
+                    model_path=str(model_path), n_ctx=2048, n_threads=4, verbose=False
+                )
+            except Exception as exc:
+                if offline:
+                    raise OfflineModeError(
+                        "Offline mode is enabled. The local selector at model/qwen.gguf could not be loaded. Review the matches below."
+                    ) from exc
+                raise
+        try:
+            from llama_cpp import LlamaGrammar
+
+            choices = " | ".join(f'"{i}"' for i in range(1, len(options) + 1))
+            grammar = LlamaGrammar.from_string("root ::= " + choices, verbose=False)
+            output = llm(
+                grammar=grammar,
+                prompt="<|im_start|>user\n"
+                + prompt
+                + "<|im_end|>\n<|im_start|>assistant\n",
+                temperature=0,
+                max_tokens=1,
             )
-        from llama_cpp import LlamaGrammar
-
-        choices = " | ".join(f'"{i}"' for i in range(1, len(options) + 1))
-        grammar = LlamaGrammar.from_string("root ::= " + choices, verbose=False)
-        output = llm(
-            grammar=grammar,
-            prompt="<|im_start|>user\n"
-            + prompt
-            + "<|im_end|>\n<|im_start|>assistant\n",
-            temperature=0,
-            max_tokens=1,
-        )
-        return int(output["choices"][0]["text"].strip())
+            return int(output["choices"][0]["text"].strip())
+        except Exception as exc:
+            if offline:
+                raise OfflineModeError(
+                    "Offline mode is enabled. Local excerpt selection failed. Review the matches below."
+                ) from exc
+            raise
 
 
 def answer(db, q, scope=""):
@@ -173,6 +207,9 @@ def answer(db, q, scope=""):
         return response
     try:
         n = select(q, [s[:480] for s in options])
+    except OfflineModeError as exc:
+        response["status"] = str(exc)
+        return response
     except Exception:
         response["status"] = "Model unavailable. Review the matches below."
         return response

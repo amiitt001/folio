@@ -61,6 +61,26 @@ For offline environments, you can place the file manually:
 
 Folio loads Qwen on demand. If the download fails or the model cannot be loaded, the research view displays **Model unavailable** and still lists matching provisions.
 
+### Strict offline mode
+
+To keep Folio strictly offline before your first launch, set `offline = true` in [settings.toml](settings.toml):
+
+```toml
+offline = true
+```
+
+`settings.toml` is loaded once at startup and `offline` must be a boolean (`true` or `false`); omitting the field defaults to `false`. Restart the server after changing [settings.toml](settings.toml).
+
+When `offline = true`:
+
+- **Remote endpoints are ignored.** Even if `endpoint` is configured, Folio will not contact it.
+- **Automatic model downloads are disabled.** Folio will not download `qwen.gguf` from Hugging Face.
+- **Local research still works.** Bundled MiniLM search, matching provisions, citations, saved threads and local PDF access remain available.
+- **Optional local excerpts.** To enable excerpt selection offline, manually place the **Q4_K_M** file at `model/qwen.gguf` (as described above) and restart if needed.
+- **Missing or failing local model.** If `model/qwen.gguf` is missing, cannot be loaded, or fails during inference, Folio shows an offline-specific status message instead of falling back to a remote endpoint or download, leaves the excerpt quote blank, and keeps all matching provisions and citations usable.
+
+Offline mode governs Folio's own automatic research network activity. It does not block external **Publisher** links that you choose to open manually in the Library view. Initial Python dependency installation is also a separate setup step that may require internet access.
+
 ### Configure a remote model
 
 To use a remote selector, set `endpoint` in [settings.toml](settings.toml) to a full OpenAI-compatible chat completions URL. Set `model` to the provider’s model ID and supply the API key through the `MODEL_KEY` environment variable. Restart the server after changing these settings.
