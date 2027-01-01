@@ -1,9 +1,10 @@
 import json
+import sqlite3
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from db import connect, setup
 from engine import answer
@@ -69,6 +70,16 @@ def desk(
                 q=q,
             ),
         )
+
+
+@app.get("/health")
+def health():
+    try:
+        with closing(connect()) as db:
+            count = db.execute("select count(*) from sections").fetchone()[0]
+    except sqlite3.Error:
+        return JSONResponse({"status": "error", "provisions": 0}, status_code=503)
+    return {"status": "ok", "provisions": count}
 
 
 @app.get("/source/{doc}")
