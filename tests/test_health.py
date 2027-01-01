@@ -1,5 +1,6 @@
 import asyncio
 import json
+import sqlite3
 
 import pytest
 
@@ -38,3 +39,15 @@ def get(path):
 
 def test_health(three_provisions):
     assert get("/health") == (200, {"status": "ok", "provisions": 3})
+
+
+def test_health_database_error(monkeypatch):
+    class BrokenDB:
+        def execute(self, sql):
+            raise sqlite3.OperationalError("no such table: sections")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(app, "connect", BrokenDB)
+    assert get("/health") == (503, {"status": "error", "provisions": 0})
