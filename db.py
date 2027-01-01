@@ -5,7 +5,7 @@ from parse import parse, TITLES
 from engine import index
 
 DATA = Path(os.environ.get("DATA", "data"))
-DATA.mkdir(exist_ok=True)
+DATA.mkdir(parents=True, exist_ok=True)
 
 
 def connect():
