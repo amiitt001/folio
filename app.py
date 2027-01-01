@@ -71,6 +71,13 @@ def desk(
         )
 
 
+@app.get("/health")
+def health():
+    with connect() as db:
+        count = db.execute("select count(*) from sections").fetchone()[0]
+    return {"status": "ok", "provisions": count}
+
+
 @app.get("/source/{doc}")
 def source(doc: str):
     with connect() as db:
