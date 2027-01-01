@@ -1,33 +1,42 @@
-"""Extract numbered provisions from the four bundled legal PDFs."""
+"""Extract numbered provisions from the PDFs listed in corpus.toml."""
 
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
-TITLES = {
-    "IT": "Information Technology Act, 2000 · historical copy",
-    "DPDP": "Digital Personal Data Protection Act, 2023",
-    "DPR": "Digital Personal Data Protection Rules, 2025",
-    "ITR": "Intermediary Guidelines and Digital Media Ethics Code Rules, 2021 · Feb 2026",
-}
-MARGINS = (
-    "Short title and commencement|Definitions|Application|Grounds for processing personal data|Notice|Consent|Certain legitimate uses|General obligations of Data Fiduciary|Processing of personal data of children|Additional obligations of Significant Data Fiduciary|Right to access information about personal data|Right to correction and erasure|Right of grievance redressal|Right to nominate|Duties of Data Principal|Processing outside India|Exemptions|Establishment of Board|Composition of Board|Salary and tenure|Disqualifications|Resignation and vacancies|Proceedings of Board|Officers and employees|Public servants|Powers of Chairperson|Powers and functions of Board|Procedure of Board|Appeal to Appellate Tribunal|Execution of Tribunal orders|Alternate dispute resolution|Voluntary undertaking|Penalties|Crediting sums to Consolidated Fund|Good faith protection|Power to call for information|Power to issue directions|Consistency with other laws|Bar of jurisdiction|Power to make rules|Laying of rules|Removal of difficulties|Amendments"
-).split("|")
+OPTIONS = {"name", "path", "url", "unit", "last", "start", "area", "titles"}
+
+
+def load(path="corpus.toml"):
+    """Read the document settings, keyed by document ID."""
+    docs = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    for key, doc in docs.items():
+        if not re.fullmatch(r"[\w-]+", key):
+            raise ValueError(f"{path}: invalid document ID {key!r}")
+        if missing := {"name", "path", "url"} - doc.keys():
+            raise ValueError(f"{path}: [{key}] is missing {sorted(missing)}")
+        if unknown := doc.keys() - OPTIONS:
+            raise ValueError(f"{path}: [{key}] has unknown settings {sorted(unknown)}")
+    return docs
+
+
+DOCS = load()
 
 
 def parse(path, key=""):
-    path = Path(path)
+    doc = DOCS[key] if key else {}
     args = ["pdftotext", "-layout"]
-    if key == "DPDP":
-        args += ["-x", "115", "-y", "84", "-W", "369", "-H", "735"]
+    if "area" in doc:
+        for flag, value in zip(("-x", "-y", "-W", "-H"), doc["area"], strict=True):
+            args += [flag, str(value)]
     raw = subprocess.run(
         args + [str(path), "-"], capture_output=True, timeout=30, check=True
     ).stdout.decode()
-    if key == "IT":
-        start = raw.rfind("1. Short title, extent")
-        raw = "\f" * raw[:start].count("\f") + raw[start:]
-    if key == "DPR":
-        start = raw.index("1. Short title and commencement")
+    if "start" in doc:
+        start = raw.rfind(doc["start"])
+        if start < 0:
+            raise ValueError(f"{path}: start text {doc['start']!r} not found")
         raw = "\f" * raw[:start].count("\f") + raw[start:]
     rows = {}
     current = None
@@ -51,18 +60,13 @@ def parse(path, key=""):
             )
             if m:
                 num, rest = m.groups()
-                if (
-                    key
-                    and int(re.match(r"\d+", num)[0])
-                    > dict(IT=94, ITR=19, DPDP=43, DPR=23)[key]
-                ):
+                if "last" in doc and int(re.match(r"\d+", num)[0]) > doc["last"]:
                     continue
                 if key and num in rows:
                     continue
                 current = num
                 title = re.split(r"\.[ —–-]|[—–]|:", rest)[0][:120]
-                if key == "DPDP":
-                    title = MARGINS[int(num) - 1]
+                title = doc.get("titles", {}).get(num, title)
                 rows[num] = [title, page, s]
             elif current:
                 rows[current][2] += " " + s
@@ -71,8 +75,8 @@ def parse(path, key=""):
 
 if __name__ == "__main__":
     total = 0
-    for k in TITLES:
-        rows = parse("corpus/" + k + ".pdf", k)
+    for k, doc in DOCS.items():
+        rows = parse(doc["path"], k)
         total += len(rows)
         print(k, len(rows))
     print("Total provisions:", total)

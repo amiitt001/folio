@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from db import connect, setup
 from engine import answer
+from parse import DOCS
 
 
 @asynccontextmanager
@@ -62,6 +63,7 @@ def desk(
                 matter=matter,
                 matters=matters,
                 docs=docs,
+                units={k: d["unit"] for k, d in DOCS.items() if "unit" in d},
                 doc=doc,
                 section=section,
                 library=library,
