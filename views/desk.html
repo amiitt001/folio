@@ -26,7 +26,9 @@ summary{cursor:pointer;color:#116051}details{margin-top:16px}.warning{background
 <a class="{{'active' if view==key}}" href="/?m={{m}}&view={{key}}">{{label}}</a>{% endfor %}
 </header>
 <main>
-{% macro link(h) %}<a href="/?m={{m}}&view=library&s={{h.sid}}">{{h.doc}} · {{'Rule' if h.doc in ['DPR','ITR'] else '§'}} {{h.num}} — {{h.title}}</a>{% endmacro %}
+{% macro link(h) %}
+{% if h.source_warning %}<strong>{{h.source_warning}} source · </strong>{% else %}<a href="/?m={{m}}&view=library&s={{h.sid}}">{% endif %}{{h.doc}} · {{'Rule' if h.doc in ['DPR','ITR'] else '§'}} {{h.num}} — {{h.title}}{% if not h.source_warning %}</a>{% endif %}
+{% endmacro %}
 {% macro hidden() %}<input type="hidden" name="m" value="{{m}}">{% endmacro %}
 {% if view=='research' %}
 <div class="grid"><aside><div class="label">Research threads</div>
