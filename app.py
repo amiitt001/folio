@@ -89,7 +89,9 @@ def source(doc: str):
         if not item:
             raise HTTPException(404)
         path = Path(item[0])
-        return FileResponse(path)
+        if not path.is_file():
+            raise HTTPException(404, detail="Indexed PDF is missing")
+        return FileResponse(path, media_type="application/pdf")
 
 
 @app.post("/matter")
