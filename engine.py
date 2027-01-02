@@ -50,12 +50,12 @@ def chunks(body, size=700):
         yield text[i : i + size]
 
 
-def index(db, doc, rows):
+def index(db, doc, rows, ids=None):
     records = []
     for number, (heading, page, body) in rows.items():
         sid = db.execute(
-            "insert into sections(doc,num,title,page,body) values(?,?,?,?,?)",
-            (doc, number, heading, page, body),
+            "insert into sections(id,doc,num,title,page,body) values(?,?,?,?,?,?)",
+            (ids and ids[number], doc, number, heading, page, body),
         ).lastrowid
         records.extend((sid, heading, t) for t in chunks(body))
     vectors = encode([h + " " + t for _, h, t in records])

@@ -60,8 +60,8 @@ Notes:
   Qwen excerpt model downloads on first use to `model/qwen.gguf`; if that
   fails, the app still lists matching provisions and shows
   **Model unavailable**. Search itself needs no network and no API key.
-- After changing a PDF, the parser, or the embedding model, rebuild the index
-  with a fresh data directory:
+- A changed PDF is re-indexed on the next start. After changing the parser or
+  the embedding model, rebuild the index with a fresh data directory:
   `DATA=data-rebuilt python -m uvicorn app:app --host 127.0.0.1 --port 8765`
 
 ## Project layout

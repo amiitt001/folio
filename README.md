@@ -87,7 +87,9 @@ The [source manifest](sources) lists the government URLs for these snapshots. Fo
 
 ### Rebuilding the index
 
-[db.py](db.py) skips document IDs already present in the database. After changing a PDF, parser or embedding model, start Folio with a fresh data directory to rebuild the index while preserving your existing research history.
+On every start, [db.py](db.py) compares the SHA-256 of each PDF with the one stored in the database. Unchanged documents are skipped, and a new or changed one is parsed and embedded again. A document removed from [sources](sources) or from `corpus/` is dropped from the index. Research history is kept. A database created before hashes were stored is re-indexed once.
+
+The hashes cover only the PDFs. After changing the parser or embedding model, start Folio with a fresh data directory to rebuild the whole index while preserving your existing research history.
 
 ```sh
 DATA=data-rebuilt python -m uvicorn app:app --host 127.0.0.1 --port 8765
