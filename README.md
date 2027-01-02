@@ -95,6 +95,23 @@ DATA=data-rebuilt python -m uvicorn app:app --host 127.0.0.1 --port 8765
 
 The new database starts with empty research history. Restart without the `DATA` override to return to the default database.
 
+## Comparing corpus versions
+
+[corpus_diff.py](corpus_diff.py) lists the provisions added, removed or changed between two snapshots, matched by document and provision number. Differences in whitespace and page numbers are ignored. It does not load the embedding model.
+
+A snapshot is a Folio database or one corpus PDF. To compare an existing index with one built from updated PDFs:
+
+```sh
+DATA=data/new python db.py
+python corpus_diff.py data/desk.db data/new/desk.db
+```
+
+Two PDF versions of one document can also be compared directly:
+
+```sh
+python corpus_diff.py old.pdf new.pdf --doc DPR
+```
+
 ## Model license
 
 The bundled MiniLM artifacts are distributed under the [Apache License 2.0](Apache-2.0.txt).
