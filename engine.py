@@ -161,9 +161,11 @@ def select(q, options):
 
 def answer(db, q, scope=""):
     hits = retrieve(db, q, scope)
-    response = dict(hits=hits, quote="", status="No matches found.")
     if not hits:
-        return response
+        return dict(hits=hits, quote="", status="No matches found.")
+    response = dict(
+        hits=hits, quote="", status="No excerpt selected. Review Other matches below."
+    )
     best = hits[0]
     source = db.execute(
         "select body from sections where id=?", (best["sid"],)
