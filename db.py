@@ -1,7 +1,8 @@
 import os
 import sqlite3
+import sys
 from pathlib import Path
-from parse import parse, TITLES
+from parse import parse, PopplerMissing, TITLES
 from engine import index
 
 DATA = Path(os.environ.get("DATA", "data"))
@@ -36,4 +37,7 @@ def setup():
 
 
 if __name__ == "__main__":
-    setup()
+    try:
+        setup()
+    except PopplerMissing as error:
+        sys.exit(str(error))
