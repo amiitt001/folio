@@ -92,6 +92,8 @@ def get(path, query=""):
         sent.append(message)
 
     scope = {
+        # As uvicorn sends it. Without it, FileResponse waits for a disconnect.
+        "asgi": {"version": "3.0", "spec_version": "2.4"},
         "type": "http",
         "method": "GET",
         "path": path,
