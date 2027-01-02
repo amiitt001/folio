@@ -18,7 +18,7 @@ button:hover{background:#184d42}textarea{width:100%;resize:vertical;border:none;
 aside a{display:block;padding:10px 12px;border-radius:6px;margin:4px 0;overflow-wrap:anywhere}.chosen{background:#e1ece4;font-weight:600}
 aside input{width:100%;margin-bottom:8px}hr{border:0;border-top:1px solid #d8ded6;margin:24px 0}
 blockquote,.law{font:18px/1.75 Georgia;border-left:3px solid #b59455;padding:4px 18px;margin:16px 0}
-summary{cursor:pointer;color:#116051}details{margin-top:16px}.warning{background:#fff1d5;color:#74480c;padding:12px 16px;border-radius:6px;margin-bottom:18px}
+summary{cursor:pointer;color:#116051}details{margin-top:16px}.export{margin-top:16px}.warning{background:#fff1d5;color:#74480c;padding:12px 16px;border-radius:6px;margin-bottom:18px}
 @media(max-width:760px){.grid{grid-template-columns:1fr;gap:18px}header{gap:14px}main{margin:16px auto}article{padding:15px}h1{font-size:32px}}
 </style></head><body>
 <header><a class="brand" href="/">Folio</a>
@@ -42,7 +42,8 @@ summary{cursor:pointer;color:#116051}details{margin-top:16px}.warning{background
 {% for n,a in notes %}<article><small>{{n.created}} UTC · {{n.ms}} ms</small><h2>{{n.q}}</h2>
 {% if a.quote %}{{link(a.hits[0])}}<blockquote>{{a.quote}}</blockquote>{% else %}<b>{{a.status}}</b>{% endif %}
 <details><summary>Other matches</summary>
-{% for h in a.hits %}{% if not a.quote or not loop.first %}<p>{{link(h)}}</p>{% endif %}{% endfor %}</details></article>
+{% for h in a.hits %}{% if not a.quote or not loop.first %}<p>{{link(h)}}</p>{% endif %}{% endfor %}</details>
+<div class="row export"><button type="button" data-download="folio-answer-{{n.id}}.md">Download Markdown</button><textarea hidden>{{exports[n.id]}}</textarea></div></article>
 {% else %}<article><h2>Start a research thread</h2>Ask a question to search the indexed provisions. Each answer links to the original provision.</article>{% endfor %}</section></div>
 {% else %}
 <div class="grid"><aside><div class="label">Documents</div>{% for d in docs %}<a class="{{'chosen' if doc==d.doc}}" href="/?view=library&m={{m}}&doc={{d.doc}}">{{d.name}}</a>{% endfor %}</aside>
@@ -56,4 +57,16 @@ summary{cursor:pointer;color:#116051}details{margin-top:16px}.warning{background
 {% for group in library|groupby('doc') %}<details open class="box"><summary>{{group.grouper}} · {{group.list|length}}</summary>
 {% for r in group.list %}<p><a href="/?m={{m}}&view=library&s={{r.id}}">{{r.num}} · {{r.title}}</a></p>{% endfor %}</details>{% endfor %}{% endif %}</section></div>
 {% endif %}
-</main></body></html>
+</main>
+<script>
+document.querySelectorAll('[data-download]').forEach(button => button.addEventListener('click', () => {
+  const text = button.nextElementSibling.value;
+  const url = URL.createObjectURL(new Blob([text], {type: 'text/markdown;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = button.dataset.download;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}));
+</script>
+</body></html>

@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from db import connect, setup
 from engine import answer
+from export import to_markdown
 
 
 @asynccontextmanager
@@ -54,6 +55,18 @@ def desk(
                 "select * from notes where matter=? order by id desc", (m,)
             )
         ]
+        sids = {h["sid"] for _, a in notes for h in a["hits"]}
+        sources = {
+            r["id"]: r
+            for r in db.execute(
+                "select id,page,name,url from sections join docs using(doc) where id in (%s)"
+                % ",".join("?" * len(sids)),
+                tuple(sids),
+            )
+        }
+        exports = {
+            n["id"]: to_markdown(n["q"], a, n["created"], sources) for n, a in notes
+        }
         return views.TemplateResponse(
             request,
             "desk.html",
@@ -67,6 +80,7 @@ def desk(
                 section=section,
                 library=library,
                 notes=notes,
+                exports=exports,
                 q=q,
             ),
         )
