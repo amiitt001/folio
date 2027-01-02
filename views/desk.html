@@ -19,7 +19,14 @@ aside a{display:block;padding:10px 12px;border-radius:6px;margin:4px 0;overflow-
 aside input{width:100%;margin-bottom:8px}hr{border:0;border-top:1px solid #d8ded6;margin:24px 0}
 blockquote,.law{font:18px/1.75 Georgia;border-left:3px solid #b59455;padding:4px 18px;margin:16px 0}
 summary{cursor:pointer;color:#116051}details{margin-top:16px}.warning{background:#fff1d5;color:#74480c;padding:12px 16px;border-radius:6px;margin-bottom:18px}
-@media(max-width:760px){.grid{grid-template-columns:1fr;gap:18px}header{gap:14px}main{margin:16px auto}article{padding:15px}h1{font-size:32px}}
+.compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:24px}
+.compare-pane{background:white;border:1px solid #dbdfd6;border-radius:10px;padding:20px;overflow-wrap:anywhere}
+.compare-empty{border-style:dashed;color:#64766d;display:flex;align-items:center;justify-content:center;min-height:120px}
+.pill{display:inline-block;padding:4px 10px;border:1px solid #cdd6ce;border-radius:6px;font-size:13px;background:white;white-space:nowrap}
+.pill.chosen{background:#e1ece4;border-color:#126553;font-weight:600}
+.lib-item{margin:10px 0;padding-bottom:10px;border-bottom:1px solid #eef1ec}
+.lib-item:last-child{border-bottom:0;padding-bottom:0}
+@media(max-width:760px){.grid,.compare-grid{grid-template-columns:1fr;gap:18px}header{gap:14px}main{margin:16px auto}article,.compare-pane{padding:15px}h1{font-size:32px}}
 </style></head><body>
 <header><a class="brand" href="/">Folio</a>
 {% for key,label in [('research','Research'),('library','Library')] %}
@@ -45,15 +52,34 @@ summary{cursor:pointer;color:#116051}details{margin-top:16px}.warning{background
 {% for h in a.hits %}{% if not a.quote or not loop.first %}<p>{{link(h)}}</p>{% endif %}{% endfor %}</details></article>
 {% else %}<article><h2>Start a research thread</h2>Ask a question to search the indexed provisions. Each answer links to the original provision.</article>{% endfor %}</section></div>
 {% else %}
-<div class="grid"><aside><div class="label">Documents</div>{% for d in docs %}<a class="{{'chosen' if doc==d.doc}}" href="/?view=library&m={{m}}&doc={{d.doc}}">{{d.name}}</a>{% endfor %}</aside>
-<section>{% if section %}<a href="/?view=library&m={{m}}&doc={{doc}}">← All provisions</a><h1>{{doc}} · {{section.num}}</h1>
+{% macro lib_url(doc_val=doc, q_val=q, c1_val=c1, c2_val=c2, s_val=0) %}/?view=library&m={{m}}{{'&doc=' ~ (doc_val|urlencode) if doc_val}}{{'&q=' ~ (q_val|urlencode) if q_val}}{{'&c1=' ~ c1_val if c1_val}}{{'&c2=' ~ c2_val if c2_val}}{{'&s=' ~ s_val if s_val}}{% endmacro %}
+<div class="grid"><aside><div class="label">Documents</div><a class="{{'chosen' if not doc}}" href="{{lib_url(doc_val='')}}">All documents</a>{% for d in docs %}<a class="{{'chosen' if doc==d.doc}}" href="{{lib_url(doc_val=d.doc)}}">{{d.name}}</a>{% endfor %}</aside>
+<section>{% if section %}<a href="{{lib_url()}}">← All provisions</a><h1>{{doc}} · {{section.num}}</h1>
 <article><h2>{{section.title}}</h2><div class="row spread"><a href="/source/{{doc}}#page={{section.page}}" target="_blank">Original · page {{section.page}} ↗</a>
 {% if section.url %}<a href="{{section.url}}">Publisher ↗</a>{% endif %}</div>
 <div class="law">{{section.body}}</div></article>
 {% else %}<h1>Document library</h1>
-<form class="row">{{hidden()}}<input type="hidden" name="view" value="library"><input type="hidden" name="doc" value="{{doc}}"><input name="q" placeholder="Find words in provisions" value="{{q}}"><button>Search</button></form>
+<form class="row">{{hidden()}}<input type="hidden" name="view" value="library"><input type="hidden" name="doc" value="{{doc}}"><input type="hidden" name="c1" value="{{c1}}"><input type="hidden" name="c2" value="{{c2}}"><input name="q" placeholder="Find words in provisions" value="{{q}}"><button>Search</button></form>
+{% if compare[0] or compare[1] %}
+<div class="compare-grid" role="region" aria-label="Side-by-side provision comparison">
+{% for p in compare %}{% set slot = loop.index %}
+{% if p %}
+<article class="compare-pane">
+<div class="row spread"><div class="label">Provision {{slot}} · {{p.name}}</div><a class="pill" href="{{lib_url(c1_val=0 if slot==1 else c1, c2_val=0 if slot==2 else c2)}}" aria-label="Clear provision {{slot}}">Clear</a></div>
+<h3>{{'Rule' if p.doc in ['DPR','ITR'] else '§'}} {{p.num}} — {{p.title}}</h3>
+<div class="row spread"><a href="/source/{{p.doc}}#page={{p.page}}" target="_blank">Original · page {{p.page}} ↗</a>
+{% if p.url %}<a href="{{p.url}}">Publisher ↗</a>{% endif %}</div>
+<div class="law">{{p.body}}</div>
+</article>
+{% else %}
+<div class="compare-pane compare-empty">Select a provision below for slot {{slot}} using Compare {{slot}}.</div>
+{% endif %}
+{% endfor %}
+</div>
+{% endif %}
 <p>{{library|length}} provisions</p>
 {% for group in library|groupby('doc') %}<details open class="box"><summary>{{group.grouper}} · {{group.list|length}}</summary>
-{% for r in group.list %}<p><a href="/?m={{m}}&view=library&s={{r.id}}">{{r.num}} · {{r.title}}</a></p>{% endfor %}</details>{% endfor %}{% endif %}</section></div>
+{% for r in group.list %}<div class="row spread lib-item"><a href="{{lib_url(s_val=r.id)}}">{{r.num}} · {{r.title}}</a>
+<div class="row"><a class="pill {{'chosen' if c1==r.id}}" href="{{lib_url(c1_val=r.id)}}">{{'Selected 1' if c1==r.id else ('Replace 1' if c1 else 'Compare 1')}}</a><a class="pill {{'chosen' if c2==r.id}}" href="{{lib_url(c2_val=r.id)}}">{{'Selected 2' if c2==r.id else ('Replace 2' if c2 else 'Compare 2')}}</a></div></div>{% endfor %}</details>{% endfor %}{% endif %}</section></div>
 {% endif %}
 </main></body></html>

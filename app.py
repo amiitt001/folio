@@ -24,6 +24,14 @@ def redirect(url="/"):
     return RedirectResponse(url, status_code=303)
 
 
+def _parse_id(raw: str) -> int:
+    try:
+        val = int(raw)
+        return val if val > 0 else 0
+    except (TypeError, ValueError):
+        return 0
+
+
 @app.get("/")
 def desk(
     request: Request,
@@ -32,6 +40,8 @@ def desk(
     s: int = 0,
     doc: str = "",
     q: str = "",
+    c1: str = "",
+    c2: str = "",
 ):
     with connect() as db:
         matters = db.execute("select * from matters order by id desc").fetchall()
@@ -39,11 +49,19 @@ def desk(
         if not matter:
             raise HTTPException(404)
         docs = db.execute("select * from docs").fetchall()
-        section = db.execute(
-            "select * from sections join docs using(doc) where id=?", (s,)
-        ).fetchone()
+
+        def fetch_section(sid: int):
+            if sid <= 0:
+                return None
+            return db.execute(
+                "select * from sections join docs using(doc) where id=?", (sid,)
+            ).fetchone()
+
+        section = fetch_section(s)
         if section:
             doc = section["doc"]
+        p1 = fetch_section(_parse_id(c1))
+        p2 = fetch_section(_parse_id(c2))
         library = db.execute(
             'select id,num,title,doc from sections where (?="" or doc=?) and body like ? order by id',
             (doc, doc, "%" + q + "%"),
@@ -68,6 +86,9 @@ def desk(
                 library=library,
                 notes=notes,
                 q=q,
+                c1=p1["id"] if p1 else 0,
+                c2=p2["id"] if p2 else 0,
+                compare=(p1, p2),
             ),
         )
 
