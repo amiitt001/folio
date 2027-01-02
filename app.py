@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from citation import resolve_citation
 from db import connect, setup
 from engine import answer
 
@@ -44,10 +45,27 @@ def desk(
         ).fetchone()
         if section:
             doc = section["doc"]
-        library = db.execute(
-            'select id,num,title,doc from sections where (?="" or doc=?) and body like ? order by id',
-            (doc, doc, "%" + q + "%"),
-        ).fetchall()
+        citation_message = ""
+        library = None
+        if view == "library" and q.strip() and not section:
+            citation = resolve_citation(db, q, doc)
+            if citation["status"] == "found":
+                section = db.execute(
+                    "select * from sections join docs using(doc) where id=?",
+                    (citation["matches"][0]["id"],),
+                ).fetchone()
+                doc = section["doc"]
+                library = []
+            elif citation["status"] != "none":
+                # Ambiguous, missing or outside the active filter: explain
+                # and offer the choices instead of opening anything silently.
+                citation_message = citation["message"]
+                library = citation["matches"]
+        if library is None:
+            library = db.execute(
+                'select id,num,title,doc from sections where (?="" or doc=?) and body like ? order by id',
+                (doc, doc, "%" + q + "%"),
+            ).fetchall()
         notes = [
             (r, json.loads(r["result"]))
             for r in db.execute(
@@ -66,6 +84,7 @@ def desk(
                 doc=doc,
                 section=section,
                 library=library,
+                citation_message=citation_message,
                 notes=notes,
                 q=q,
             ),
