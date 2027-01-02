@@ -51,7 +51,8 @@ summary{cursor:pointer;color:#116051}details{margin-top:16px}.warning{background
 {% if section.url %}<a href="{{section.url}}">Publisher ↗</a>{% endif %}</div>
 <div class="law">{{section.body}}</div></article>
 {% else %}<h1>Document library</h1>
-<form class="row">{{hidden()}}<input type="hidden" name="view" value="library"><input type="hidden" name="doc" value="{{doc}}"><input name="q" placeholder="Find words in provisions" value="{{q}}"><button>Search</button></form>
+<form class="row">{{hidden()}}<input type="hidden" name="view" value="library"><input type="hidden" name="doc" value="{{doc}}"><input name="q" placeholder="Find words, or a citation like DPDP § 6" value="{{q}}"><button>Search</button></form>
+{% if citation_message %}<p class="warning">{{citation_message}}</p>{% endif %}
 <p>{{library|length}} provisions</p>
 {% for group in library|groupby('doc') %}<details open class="box"><summary>{{group.grouper}} · {{group.list|length}}</summary>
 {% for r in group.list %}<p><a href="/?m={{m}}&view=library&s={{r.id}}">{{r.num}} · {{r.title}}</a></p>{% endfor %}</details>{% endfor %}{% endif %}</section></div>
