@@ -2,6 +2,7 @@
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 TITLES = {
@@ -15,14 +16,44 @@ MARGINS = (
 ).split("|")
 
 
+INSTALL = {
+    "win32": "On Windows, run: winget install oschwartz10612.Poppler",
+    "darwin": "On macOS, run: brew install poppler",
+}
+LINUX = """On Ubuntu or Debian, run: sudo apt install poppler-utils
+On Fedora, run: sudo dnf install poppler-utils"""
+
+
+class PopplerMissing(RuntimeError):
+    def __init__(self):
+        super().__init__(
+            "Folio can't read the PDFs, because the program pdftotext was not found.\n"
+            "It is part of Poppler.\n\n"
+            f"{INSTALL.get(sys.platform, LINUX)}\n\n"
+            "Then open a new terminal and start Folio again. "
+            "To check the installation, run: pdftotext -v"
+        )
+
+
+def extract(args):
+    try:
+        return subprocess.run(
+            args, capture_output=True, timeout=30, check=True
+        ).stdout.decode()
+    except FileNotFoundError as error:
+        raise PopplerMissing from error
+    except subprocess.CalledProcessError as error:
+        # Without the note, the traceback has only the exit status.
+        error.add_note(error.stderr.decode(errors="replace").strip())
+        raise
+
+
 def parse(path, key=""):
     path = Path(path)
     args = ["pdftotext", "-layout"]
     if key == "DPDP":
         args += ["-x", "115", "-y", "84", "-W", "369", "-H", "735"]
-    raw = subprocess.run(
-        args + [str(path), "-"], capture_output=True, timeout=30, check=True
-    ).stdout.decode()
+    raw = extract(args + [str(path), "-"])
     if key == "IT":
         start = raw.rfind("1. Short title, extent")
         raw = "\f" * raw[:start].count("\f") + raw[start:]
@@ -72,7 +103,10 @@ def parse(path, key=""):
 if __name__ == "__main__":
     total = 0
     for k in TITLES:
-        rows = parse("corpus/" + k + ".pdf", k)
+        try:
+            rows = parse("corpus/" + k + ".pdf", k)
+        except PopplerMissing as error:
+            sys.exit(str(error))
         total += len(rows)
         print(k, len(rows))
     print("Total provisions:", total)

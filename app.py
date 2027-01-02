@@ -1,23 +1,46 @@
 import json
 import sqlite3
+import sys
 import time
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+)
 from fastapi.templating import Jinja2Templates
 from db import connect, setup
 from engine import answer
+from parse import PopplerMissing
 
 
 @asynccontextmanager
 async def lifespan(app):
-    setup()
+    app.state.problem = ""
+    try:
+        setup()
+    except PopplerMissing as error:
+        app.state.problem = str(error)
+        print(error, file=sys.stderr)
     yield
 
 
 app = FastAPI(lifespan=lifespan)
 views = Jinja2Templates(directory="views")
+
+
+@app.middleware("http")
+async def show_problem(request: Request, call_next):
+    # Without an index nothing works, so every page explains what to install.
+    problem = getattr(app.state, "problem", "")
+    if not problem:
+        return await call_next(request)
+    if request.url.path == "/health":
+        return JSONResponse({"status": "error", "provisions": 0}, status_code=503)
+    return PlainTextResponse(problem, status_code=503)
 
 
 def redirect(url="/"):
