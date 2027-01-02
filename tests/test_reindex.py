@@ -118,6 +118,35 @@ def test_added_and_dropped_provisions_do_not_take_other_ids(corpus, monkeypatch)
     assert orphan_chunks() == 0
 
 
+@pytest.mark.parametrize("gone", ["provision", "document"])
+def test_dropped_id_is_not_reused_by_another_document(corpus, monkeypatch, gone):
+    corpus("DPR", "ITR")
+    db.setup()
+    # ITR is indexed after DPR, so it holds the highest id.
+    highest = max(r[0] for r in dump()["sections"])
+    assert highest in [r[0] for r in sections("ITR").values()]
+    parse = db.parse
+
+    if gone == "provision":
+        rows = parse("corpus/ITR.pdf", "ITR")
+        del rows[next(n for n, r in sections("ITR").items() if r[0] == highest)]
+        monkeypatch.setattr(db, "parse", lambda path, key: rows)
+        Path("corpus/ITR.pdf").write_bytes(b"new version")
+    else:
+        corpus("DPR")
+    db.setup()
+    assert highest not in [r[0] for r in dump()["sections"]]
+
+    # A later start re-indexes the other document, which has a new provision.
+    rows = parse("corpus/DPR.pdf", "DPR")
+    rows["99"] = ["New rule", 1, "99. New rule."]
+    monkeypatch.setattr(db, "parse", lambda path, key: rows)
+    Path("corpus/DPR.pdf").write_bytes(b"new version")
+    db.setup()
+
+    assert sections("DPR")["99"][0] == highest + 1
+
+
 @pytest.mark.parametrize("how", ["from sources", "from disk"])
 def test_removed_document_is_dropped(corpus, how):
     corpus("DPR", "ITR")

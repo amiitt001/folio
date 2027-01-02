@@ -18,6 +18,8 @@ def connect():
 
 def drop(db, doc):
     """Remove a document's sections and their chunks."""
+    # Record the highest id before deleting, so that it is never handed out again.
+    db.execute("update top_id set id=max(id,(select coalesce(max(id),0) from sections))")
     db.execute(
         "delete from chunks where sid in (select id from sections where doc=?)", (doc,)
     )
@@ -29,12 +31,12 @@ def reindex(db, doc, path):
     if not rows:
         raise ValueError(f"{doc}: no numbered provisions found in {path}")
     # Saved results link to section ids, so a provision keeps its id and a new
-    # one gets an id that no section currently has.
+    # one gets an id that no section has ever had.
     old = dict(db.execute("select num,id from sections where doc=?", (doc,)))
-    top = db.execute("select coalesce(max(id),0) from sections").fetchone()[0]
+    drop(db, doc)
+    top = db.execute("select id from top_id").fetchone()[0]
     new = (num for num in rows if num not in old)
     ids = old | {num: sid for sid, num in enumerate(new, top + 1)}
-    drop(db, doc)
     index(db, doc, rows, ids)
 
 
@@ -49,6 +51,8 @@ def setup():
         create table if not exists notes(id integer primary key,matter int,q text,result text,ms int,created text default current_timestamp);
         insert or ignore into matters values(1,'General research');
         create table if not exists hashes(doc text primary key,sha256 text);
+        create table if not exists top_id(id int);
+        insert into top_id select 0 where not exists(select 1 from top_id);
         """)
         present = set()
         for line in Path("sources").read_text().splitlines():
