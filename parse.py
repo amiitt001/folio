@@ -15,23 +15,18 @@ MARGINS = (
 ).split("|")
 
 
-def parse(path, key=""):
-    path = Path(path)
-    args = ["pdftotext", "-layout"]
-    if key == "DPDP":
-        args += ["-x", "115", "-y", "84", "-W", "369", "-H", "735"]
-    raw = subprocess.run(
-        args + [str(path), "-"], capture_output=True, timeout=30, check=True
-    ).stdout.decode()
-    if key == "IT":
-        start = raw.rfind("1. Short title, extent")
-        raw = "\f" * raw[:start].count("\f") + raw[start:]
-    if key == "DPR":
-        start = raw.index("1. Short title and commencement")
-        raw = "\f" * raw[:start].count("\f") + raw[start:]
+def rows_from_pages(pages, key=""):
+    """Build provision rows from extracted page texts.
+
+    Each row is ``[title, start_page, body, page_spans]`` where a span is
+    ``[start, end, page]`` for the half-open body range taken from that PDF
+    page.  Keeping the spans lets an excerpt be mapped back to its exact
+    first and last pages later (see ``pages.py``); the body text itself is
+    built exactly as before.
+    """
     rows = {}
     current = None
-    for page, text in enumerate(raw.split("\f"), 1):
+    for page, text in enumerate(pages, 1):
         for line in text.splitlines():
             s = " ".join(line.split())
             if re.match(r"^\[?(?:THE )?(?:FIRST SCHEDULE|SCHEDULE$|APPENDIX$)", s):
@@ -63,10 +58,34 @@ def parse(path, key=""):
                 title = re.split(r"\.[ —–-]|[—–]|:", rest)[0][:120]
                 if key == "DPDP":
                     title = MARGINS[int(num) - 1]
-                rows[num] = [title, page, s]
+                rows[num] = [title, page, s, [[0, len(s), page]]]
             elif current:
-                rows[current][2] += " " + s
+                body = rows[current][2]
+                start = len(body) + 1
+                rows[current][2] = body + " " + s
+                spans = rows[current][3]
+                if spans and spans[-1][2] == page:
+                    spans[-1][1] = start + len(s)
+                else:
+                    spans.append([start, start + len(s), page])
     return rows
+
+
+def parse(path, key=""):
+    path = Path(path)
+    args = ["pdftotext", "-layout"]
+    if key == "DPDP":
+        args += ["-x", "115", "-y", "84", "-W", "369", "-H", "735"]
+    raw = subprocess.run(
+        args + [str(path), "-"], capture_output=True, timeout=30, check=True
+    ).stdout.decode()
+    if key == "IT":
+        start = raw.rfind("1. Short title, extent")
+        raw = "\f" * raw[:start].count("\f") + raw[start:]
+    if key == "DPR":
+        start = raw.index("1. Short title and commencement")
+        raw = "\f" * raw[:start].count("\f") + raw[start:]
+    return rows_from_pages(raw.split("\f"), key)
 
 
 if __name__ == "__main__":

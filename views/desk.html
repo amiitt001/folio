@@ -40,7 +40,11 @@ summary{cursor:pointer;color:#116051}details{margin-top:16px}.warning{background
 <div class="row spread"><select name="scope" aria-label="Search source" style="max-width:65%"><option value="">All documents</option>{% for d in docs %}<option value="{{d.doc}}">{{d.doc}} · {{d.name}}</option>{% endfor %}</select><button>Research →</button></div></form>
 <p class="warning">Source snapshots only. The IT Act copy is historical and needs verification against subsequent amendments.</p>
 {% for n,a in notes %}<article><small>{{n.created}} UTC · {{n.ms}} ms</small><h2>{{n.q}}</h2>
-{% if a.quote %}{{link(a.hits[0])}}<blockquote>{{a.quote}}</blockquote>{% else %}<b>{{a.status}}</b>{% endif %}
+{% if a.quote %}{{link(a.hits[0])}}<blockquote>{{a.quote}}</blockquote>
+{% if a.quote_exact %}<p><a href="/source/{{a.hits[0].doc}}#page={{a.quote_page_start}}" target="_blank">Original PDF · {{a.quote_page_label}} ↗</a></p>
+{% elif a.quote_page_start %}<p><a href="/source/{{a.hits[0].doc}}#page={{a.quote_page_start}}" target="_blank">Original PDF · {{a.quote_page_label}} ↗</a></p>
+{% else %}<p class="sub">Exact PDF page unavailable for this older note — open the provision above for its starting page.</p>{% endif %}
+{% else %}<b>{{a.status}}</b>{% endif %}
 <details><summary>Other matches</summary>
 {% for h in a.hits %}{% if not a.quote or not loop.first %}<p>{{link(h)}}</p>{% endif %}{% endfor %}</details></article>
 {% else %}<article><h2>Start a research thread</h2>Ask a question to search the indexed provisions. Each answer links to the original provision.</article>{% endfor %}</section></div>

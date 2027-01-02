@@ -19,12 +19,26 @@ def setup():
         db.executescript("""
         pragma journal_mode=WAL;
         create table if not exists docs(doc text primary key,name text,path text,url text);
-        create table if not exists sections(id integer primary key,doc text,num text,title text,page int,body text,unique(doc,num));
-        create table if not exists chunks(id integer primary key,sid int,passage text,vector blob);
+        create table if not exists sections(id integer primary key,doc text,num text,title text,page int,body text,page_spans text,unique(doc,num));
+        create table if not exists chunks(id integer primary key,sid int,passage text,vector blob,start_offset int,end_offset int);
         create table if not exists matters(id integer primary key,name text unique);
         create table if not exists notes(id integer primary key,matter int,q text,result text,ms int,created text default current_timestamp);
         insert or ignore into matters values(1,'General research');
         """)
+        # Index migration (issue #28): databases created before exact
+        # excerpt pages get the new columns in place.  Existing rows keep
+        # null page_spans/offsets, so their excerpts are labelled with the
+        # provision's starting page as a fallback; rebuild with a fresh
+        # DATA directory (see README) to populate exact page data.  Saved
+        # notes are untouched either way.
+        for table, column, kind in (
+            ("sections", "page_spans", "text"),
+            ("chunks", "start_offset", "int"),
+            ("chunks", "end_offset", "int"),
+        ):
+            columns = {row[1] for row in db.execute(f"pragma table_info({table})")}
+            if column not in columns:
+                db.execute(f"alter table {table} add column {column} {kind}")
         for line in Path("sources").read_text().splitlines():
             k, url = line.split()
             if db.execute("select 1 from docs where doc=?", (k,)).fetchone():
