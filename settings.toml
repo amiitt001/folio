@@ -2,3 +2,5 @@ model = "Qwen2.5-0.5B-Instruct"
 # Leave blank for the bundled local model. Otherwise supply a trusted OpenAI-compatible chat completions URL.
 endpoint = ""
 timeout = 35
+# Disable remote model endpoints and automatic model downloads.
+offline = false
