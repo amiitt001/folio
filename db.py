@@ -1,7 +1,7 @@
 import os
 import sqlite3
 from pathlib import Path
-from parse import parse, TITLES
+from parse import DOCS, parse
 from engine import index
 
 DATA = Path(os.environ.get("DATA", "data"))
@@ -25,13 +25,17 @@ def setup():
         create table if not exists notes(id integer primary key,matter int,q text,result text,ms int,created text default current_timestamp);
         insert or ignore into matters values(1,'General research');
         """)
-        for line in Path("sources").read_text().splitlines():
-            k, url = line.split()
+        for k, doc in DOCS.items():
             if db.execute("select 1 from docs where doc=?", (k,)).fetchone():
                 continue
-            path = "corpus/" + k + ".pdf"
-            db.execute("insert into docs values(?,?,?,?)", (k, TITLES[k], path, url))
-            index(db, k, parse(path, k))
+            rows = parse(doc["path"], k)
+            if not rows:
+                raise ValueError(f"{k}: no numbered provisions found in {doc['path']}")
+            db.execute(
+                "insert into docs values(?,?,?,?)",
+                (k, doc["name"], doc["path"], doc["url"]),
+            )
+            index(db, k, rows)
             db.commit()
 
 

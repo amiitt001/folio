@@ -1,0 +1,90 @@
+# The documents Folio indexes, one table per document, in indexing order.
+# To add one, put its PDF in corpus/ and add a table here. No code changes needed.
+#
+# [ID]                   Short ID shown in citations. Letters, digits, - and _ only.
+# name    (required)     Full name shown in the app.
+# path    (required)     The PDF, relative to the repository root.
+# url     (required)     Where the PDF was published.
+# unit                   Citation prefix, such as "Rule". Default: "§".
+# last                   Highest provision number. Higher numbers in the text are
+#                        ignored, which filters out footnotes and dates.
+# start                  Text of the first provision. Everything before its last
+#                        occurrence is skipped, such as a table of contents.
+# area                   Part of each page to read, as [x, y, width, height] in
+#                        points. Use it to cut off side notes.
+# [ID.titles]            Headings by provision number, for PDFs where the heading
+#                        can't be read from the text. Goes last in the table.
+
+[DPDP]
+name = "Digital Personal Data Protection Act, 2023"
+path = "corpus/DPDP.pdf"
+url = "https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf"
+last = 43
+area = [115, 84, 369, 735]
+
+[DPDP.titles]
+1 = "Short title and commencement"
+2 = "Definitions"
+3 = "Application"
+4 = "Grounds for processing personal data"
+5 = "Notice"
+6 = "Consent"
+7 = "Certain legitimate uses"
+8 = "General obligations of Data Fiduciary"
+9 = "Processing of personal data of children"
+10 = "Additional obligations of Significant Data Fiduciary"
+11 = "Right to access information about personal data"
+12 = "Right to correction and erasure"
+13 = "Right of grievance redressal"
+14 = "Right to nominate"
+15 = "Duties of Data Principal"
+16 = "Processing outside India"
+17 = "Exemptions"
+18 = "Establishment of Board"
+19 = "Composition of Board"
+20 = "Salary and tenure"
+21 = "Disqualifications"
+22 = "Resignation and vacancies"
+23 = "Proceedings of Board"
+24 = "Officers and employees"
+25 = "Public servants"
+26 = "Powers of Chairperson"
+27 = "Powers and functions of Board"
+28 = "Procedure of Board"
+29 = "Appeal to Appellate Tribunal"
+30 = "Execution of Tribunal orders"
+31 = "Alternate dispute resolution"
+32 = "Voluntary undertaking"
+33 = "Penalties"
+34 = "Crediting sums to Consolidated Fund"
+35 = "Good faith protection"
+36 = "Power to call for information"
+37 = "Power to issue directions"
+38 = "Consistency with other laws"
+39 = "Bar of jurisdiction"
+40 = "Power to make rules"
+41 = "Laying of rules"
+42 = "Removal of difficulties"
+43 = "Amendments"
+
+[IT]
+name = "Information Technology Act, 2000 · historical copy"
+path = "corpus/IT.pdf"
+url = "https://py.gov.in/sites/default/files/information-technology-act-20003.pdf"
+last = 94
+start = "1. Short title, extent"
+
+[DPR]
+name = "Digital Personal Data Protection Rules, 2025"
+path = "corpus/DPR.pdf"
+url = "https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf"
+unit = "Rule"
+last = 23
+start = "1. Short title and commencement"
+
+[ITR]
+name = "Intermediary Guidelines and Digital Media Ethics Code Rules, 2021 · Feb 2026"
+path = "corpus/ITR.pdf"
+url = "https://www.meity.gov.in/static/uploads/2026/03/0b576f2071694b52e4cd6bb1b6dfab1e.pdf"
+unit = "Rule"
+last = 19

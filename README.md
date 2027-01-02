@@ -76,7 +76,7 @@ To use a remote selector, set `endpoint` in [settings.toml](settings.toml) to a 
 | DPR | [Digital Personal Data Protection Rules, 2025](corpus/DPR.pdf) | 23 |
 | ITR | [Intermediary Guidelines and Digital Media Ethics Code Rules, 2021](corpus/ITR.pdf) · February 2026 copy | 23 |
 
-The [source manifest](sources) lists the government URLs for these snapshots. Folio does not track amendments automatically. Check the original PDF and current official text before relying on a result, especially for the historical IT Act copy.
+[corpus.toml](corpus.toml) lists the government URLs for these snapshots and how each PDF is read. To add a document, see [Adding a document](CONTRIBUTING.md#adding-a-document). Folio does not track amendments automatically. Check the original PDF and current official text before relying on a result, especially for the historical IT Act copy.
 
 ## How search works
 
@@ -87,7 +87,7 @@ The [source manifest](sources) lists the government URLs for these snapshots. Fo
 
 ### Rebuilding the index
 
-[db.py](db.py) skips document IDs already present in the database. After changing a PDF, parser or embedding model, start Folio with a fresh data directory to rebuild the index while preserving your existing research history.
+[db.py](db.py) skips document IDs already present in the database, so a newly added document is indexed on the next start. After changing a PDF, its settings in [corpus.toml](corpus.toml), the parser or the embedding model, start Folio with a fresh data directory to rebuild the index while preserving your existing research history.
 
 ```sh
 DATA=data-rebuilt python -m uvicorn app:app --host 127.0.0.1 --port 8765

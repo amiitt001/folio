@@ -60,7 +60,7 @@ Notes:
   Qwen excerpt model downloads on first use to `model/qwen.gguf`; if that
   fails, the app still lists matching provisions and shows
   **Model unavailable**. Search itself needs no network and no API key.
-- After changing a PDF, the parser, or the embedding model, rebuild the index
+- After changing a PDF, its settings in `corpus.toml`, the parser, or the embedding model, rebuild the index
   with a fresh data directory:
   `DATA=data-rebuilt python -m uvicorn app:app --host 127.0.0.1 --port 8765`
 
@@ -74,8 +74,43 @@ Notes:
 | `db.py` | SQLite schema and index setup |
 | `views/desk.html` | Jinja2 template for the whole interface |
 | `corpus/` | The four bundled government PDFs |
-| `sources` | Government source URLs for each bundled PDF |
+| `corpus.toml` | Settings for each document: name, file, source URL, how to read it |
 | `settings.toml` | Optional remote model endpoint configuration |
+
+## Adding a document
+
+A new PDF needs an entry in `corpus.toml` and no code changes.
+
+1. Put the PDF in `corpus/`. It needs selectable text (not a scan) and
+   numbered provisions, such as `1. Short title.—`.
+2. Add a table to `corpus.toml`. The name in brackets is the document ID used
+   in citations:
+
+   ```toml
+   [CERT]
+   name = "CERT-In Rules, 2013"
+   path = "corpus/CERT.pdf"
+   url = "https://example.gov.in/cert-in-rules.pdf"
+   unit = "Rule"
+   last = 20
+   ```
+
+   Only `name`, `path` and `url` are required. The comments at the top of
+   `corpus.toml` explain every setting.
+3. Run `python parse.py` and check the count for your document. If it is off:
+   - Footnotes or dates counted as provisions: set `last`.
+   - Text taken from the table of contents: set `start`.
+   - Side notes mixed into the text: set `area`.
+   - Wrong headings: list the right ones under `[CERT.titles]`.
+4. Start the app. The new document is indexed on startup, and the existing
+   index and research history are kept. Ask a question with your document
+   selected, then open the citation and compare it with the PDF.
+
+If you changed the settings after the document was indexed, rebuild with a
+fresh data directory as described above.
+
+To bundle the document with Folio, also update the provision totals in
+`README.md`, this file and `.github/workflows/ci.yml`.
 
 ## Tests
 

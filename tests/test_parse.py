@@ -1,16 +1,13 @@
-from pathlib import Path
-
 import pytest
 
-from parse import TITLES, parse
+from parse import DOCS, parse
 
-CORPUS = Path(__file__).resolve().parent.parent / "corpus"
 COUNTS = {"IT": 125, "DPDP": 43, "DPR": 23, "ITR": 23}
 
 
 @pytest.fixture(scope="module")
 def parsed():
-    return {doc: len(parse(CORPUS / f"{doc}.pdf", doc)) for doc in TITLES}
+    return {doc: len(parse(DOCS[doc]["path"], doc)) for doc in COUNTS}
 
 
 @pytest.mark.parametrize("doc,count", COUNTS.items())
