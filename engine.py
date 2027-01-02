@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
+from pages import page_label, page_range
 
 config = tomllib.loads(Path("settings.toml").read_text())
 tok = Tokenizer.from_file("model/tokenizer.json")
@@ -42,28 +43,65 @@ def encode(texts):
     return np.vstack(result).astype("float32")
 
 
-def chunks(body, size=700):
+def chunk_spans(body, size=700):
+    """Yield ``(start, end, text)`` chunks; offsets index into ``body``."""
     text = body.strip()
     if not text:
         return
+    offset = len(body) - len(body.lstrip())
     for i in range(0, len(text), size):
-        yield text[i : i + size]
+        part = text[i : i + size]
+        yield offset + i, offset + i + len(part), part
+
+
+def chunks(body, size=700):
+    for _, _, part in chunk_spans(body, size):
+        yield part
+
+
+def _columns(db, table):
+    return {row[1] for row in db.execute(f"pragma table_info({table})")}
 
 
 def index(db, doc, rows):
+    # Columns added for exact excerpt pages may be absent in a database
+    # indexed before they existed; index() still works there and those rows
+    # simply have no exact page data (labelled as a fallback in the UI).
+    section_columns = _columns(db, "sections")
+    chunk_columns = _columns(db, "chunks")
     records = []
-    for number, (heading, page, body) in rows.items():
-        sid = db.execute(
-            "insert into sections(doc,num,title,page,body) values(?,?,?,?,?)",
-            (doc, number, heading, page, body),
-        ).lastrowid
-        records.extend((sid, heading, t) for t in chunks(body))
-    vectors = encode([h + " " + t for _, h, t in records])
-    for (sid, _, t), v in zip(records, vectors):
-        db.execute(
-            "insert into chunks(sid,passage,vector) values(?,?,?)",
-            (sid, t, v.tobytes()),
+    for number, value in rows.items():
+        heading, page, body = value[:3]
+        spans = value[3] if len(value) > 3 else None
+        if "page_spans" in section_columns:
+            sid = db.execute(
+                "insert into sections(doc,num,title,page,body,page_spans) "
+                "values(?,?,?,?,?,?)",
+                (doc, number, heading, page, body,
+                 json.dumps(spans) if spans else None),
+            ).lastrowid
+        else:
+            sid = db.execute(
+                "insert into sections(doc,num,title,page,body) values(?,?,?,?,?)",
+                (doc, number, heading, page, body),
+            ).lastrowid
+        records.extend(
+            (sid, heading, start, end, t)
+            for start, end, t in chunk_spans(body)
         )
+    vectors = encode([h + " " + t for _, h, _, _, t in records])
+    for (sid, _, start, end, t), v in zip(records, vectors):
+        if {"start_offset", "end_offset"} <= chunk_columns:
+            db.execute(
+                "insert into chunks(sid,passage,vector,start_offset,end_offset) "
+                "values(?,?,?,?,?)",
+                (sid, t, v.tobytes(), start, end),
+            )
+        else:
+            db.execute(
+                "insert into chunks(sid,passage,vector) values(?,?,?)",
+                (sid, t, v.tobytes()),
+            )
 
 
 def retrieve(db, q, scope=""):
@@ -161,21 +199,53 @@ def select(q, options):
 
 def answer(db, q, scope=""):
     hits = retrieve(db, q, scope)
-    response = dict(hits=hits, quote="", status="No matches found.")
+    response = dict(
+        hits=hits,
+        quote="",
+        status="No matches found.",
+        quote_page_start=None,
+        quote_page_end=None,
+        quote_page_label="",
+        quote_exact=False,
+    )
     if not hits:
         return response
     best = hits[0]
+    spans_expr = (
+        "page_spans" if "page_spans" in _columns(db, "sections") else "null"
+    )
     source = db.execute(
-        "select body from sections where id=?", (best["sid"],)
-    ).fetchone()[0]
-    options = list(chunks(source, 800))[:3]
+        f"select body,page,{spans_expr} as page_spans from sections where id=?",
+        (best["sid"],),
+    ).fetchone()
+    options = list(chunk_spans(source["body"], 800))[:3]
     if not options:
         return response
     try:
-        n = select(q, [s[:480] for s in options])
+        n = select(q, [t[:480] for _, _, t in options])
     except Exception:
         response["status"] = "Model unavailable. Review the matches below."
         return response
     if 1 <= n <= len(options):
-        response.update(quote=options[n - 1], status="Source extract")
+        start, end, quote = options[n - 1]
+        exact = page_range(source["page_spans"], start, end)
+        if exact:
+            first, last = exact
+            label = page_label(first, last)
+        else:
+            # Older index without page spans: link the provision's first
+            # page, clearly labelled as a fallback rather than exact.
+            first = last = source["page"]
+            label = (
+                f"provision starts on page {first} "
+                "(exact excerpt page unavailable in this index)"
+            )
+        response.update(
+            quote=quote,
+            status="Source extract",
+            quote_page_start=first,
+            quote_page_end=last,
+            quote_page_label=label,
+            quote_exact=bool(exact),
+        )
     return response
