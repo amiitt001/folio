@@ -24,6 +24,10 @@ def redirect(url="/"):
     return RedirectResponse(url, status_code=303)
 
 
+def escape_like(value):
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @app.get("/")
 def desk(
     request: Request,
@@ -45,8 +49,8 @@ def desk(
         if section:
             doc = section["doc"]
         library = db.execute(
-            'select id,num,title,doc from sections where (?="" or doc=?) and body like ? order by id',
-            (doc, doc, "%" + q + "%"),
+            """select id,num,title,doc from sections where (?="" or doc=?) and body like ? escape '\\' order by id""",
+            (doc, doc, "%" + escape_like(q) + "%"),
         ).fetchall()
         notes = [
             (r, json.loads(r["result"]))
