@@ -105,8 +105,11 @@ def matter(name: str = Form(min_length=1, max_length=90)):
 
 @app.post("/ask")
 def ask(
-    m: int = Form(), q: str = Form(min_length=3, max_length=400), scope: str = Form("")
+    m: int = Form(), q: str = Form(max_length=400), scope: str = Form("")
 ):
+    q = q.strip()
+    if len(q) < 3:
+        raise HTTPException(422, detail="Question must contain at least 3 characters")
     with connect() as db:
         if not db.execute("select 1 from matters where id=?", (m,)).fetchone():
             raise HTTPException(404)
